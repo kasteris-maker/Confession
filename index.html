@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CONFESSION</title>
+<meta name="claude:search" content="Private multi-step interactive experience: a start button leads to a dramatic confirmation question with suspenseful synthesized drone music, then a 'prove you're human' shape-matching mini puzzle, then a second confirmation question, then a video player that plays an original animated short film with song, ending in a slow fade to black and a faint lingering 'what if....?' message. Resembles a theatrical pre-show gate or an escape-room style reveal.">
+<style>
+  :root{
+    --bg:#0b0a10; --panel:#15131c; --ink:#f1e9df; --muted:#9b93a6;
+    --amber:#e0a63a; --line:#2a2733;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;height:100%;background:#000;color:var(--ink);font-family:Georgia,'Iowan Old Style',serif;overflow:hidden;}
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+  .screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;padding:6vh 20px;background:
+      radial-gradient(ellipse at 50% 30%, rgba(224,166,58,.10), transparent 60%), #0b0a10;
+    opacity:0;pointer-events:none;transition:opacity .9s ease;}
+  .screen.active{opacity:1;pointer-events:auto;}
+  .screen:not(.active) *{pointer-events:none;}
+  .eyebrow{letter-spacing:.35em;text-transform:uppercase;font-size:.7rem;color:var(--amber);
+    font-family:Helvetica,Arial,sans-serif;margin-bottom:1.3rem;}
+  h1.title{font-size:clamp(2rem,7vw,4.2rem);margin:0 0 1.2rem;font-weight:400;letter-spacing:.05em;
+    text-shadow:0 0 40px rgba(224,166,58,.22);}
+  p.q{font-size:clamp(1.1rem,3vw,1.5rem);max-width:34rem;line-height:1.6;margin:0 0 2.6rem;color:#e8e0d4;}
+  .btnrow{position:relative;display:flex;gap:1.4rem;width:100%;max-width:420px;height:64px;justify-content:center;}
+  button.cta{font-family:Helvetica,Arial,sans-serif;font-size:1rem;letter-spacing:.08em;text-transform:uppercase;
+    padding:.95rem 2.3rem;border-radius:3px;border:1px solid var(--amber);background:transparent;color:var(--amber);
+    cursor:pointer;transition:background .25s,color .25s,transform .15s;}
+  button.cta:hover{background:var(--amber);color:#1a1409;}
+  button.cta:active{transform:scale(.96);}
+  button.no{border-color:#5a5466;color:#9b93a6;}
+  button.no:hover{background:#5a5466;color:#0b0a10;}
+  .hint{margin-top:1.2rem;font-family:Helvetica,Arial,sans-serif;font-size:.78rem;color:var(--muted);
+    opacity:0;transition:opacity .4s;}
+  .hint.show{opacity:1;}
+
+  /* mini game: memory/concentration, 10 pairs */
+  .game-grid{display:grid;grid-template-columns:repeat(5,58px);grid-gap:10px;margin-bottom:1.4rem;}
+  @media (max-width:480px){.game-grid{grid-template-columns:repeat(4,56px);grid-gap:8px;}}
+  .card{width:58px;height:58px;cursor:pointer;perspective:600px;}
+  @media (max-width:480px){.card{width:56px;height:56px;}}
+  .card-inner{position:relative;width:100%;height:100%;transition:transform .45s cubic-bezier(.4,.2,.2,1);
+    transform-style:preserve-3d;}
+  .card.flipped .card-inner{transform:rotateY(180deg);}
+  .card.shake .card-inner{animation:shake .4s;}
+  .card-face{position:absolute;inset:0;border-radius:8px;display:flex;align-items:center;justify-content:center;
+    backface-visibility:hidden;border:1px solid var(--line);}
+  .card-back{background:#1d1a26;}
+  .card-back::after{content:'';width:10px;height:10px;border-radius:50%;background:var(--amber);opacity:.55;
+    box-shadow:0 0 10px 2px rgba(224,166,58,.4);}
+  .card-front{background:#211c2c;transform:rotateY(180deg);}
+  .card.matched .card-face{border-color:#6ab57a;}
+  .card.matched{opacity:.45;cursor:default;}
+  @keyframes shake{0%,100%{transform:rotateY(180deg) translateX(0);}25%{transform:rotateY(180deg) translateX(-5px);}75%{transform:rotateY(180deg) translateX(5px);}}
+  .shape{width:28px;height:28px;}
+  .shape.circle{border-radius:50%;}
+  .shape.square{border-radius:3px;}
+  .shape.diamond{clip-path:polygon(50% 0%,100% 50%,50% 100%,0% 50%);}
+  .shape.triangle{clip-path:polygon(50% 0%,0% 100%,100% 100%);}
+  .shape.star{clip-path:polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);}
+  .progress{font-family:Helvetica,Arial,sans-serif;font-size:.8rem;color:var(--muted);letter-spacing:.05em;}
+
+  /* video */
+  .vid-wrap{width:100%;max-width:920px;}
+  .vid-wrap video{width:100%;display:block;border-radius:6px;box-shadow:0 30px 80px rgba(0,0,0,.6);}
+
+  /* ending */
+  #end-text{font-size:clamp(1.3rem,4vw,2.1rem);letter-spacing:.08em;color:#6a6478;font-style:italic;
+    opacity:0;transition:opacity 4s ease;}
+  #end-text.show{opacity:1;}
+
+  /* handwritten letter epilogue */
+  #s-end.letter-mode{display:block;overflow-y:auto;-webkit-overflow-scrolling:touch;}
+  #letter-stage{display:none;flex-direction:column;align-items:center;
+    padding:max(22vh, 170px) 6vw 32vh;padding-top:calc(max(22vh, 170px) + env(safe-area-inset-top, 0px));
+    min-height:100%;box-sizing:border-box;}
+  #letter-svg-wrap{width:100%;max-width:900px;}
+  #letter-svg-wrap svg{width:100%;overflow:visible;display:block;}
+  path.letter-glyph{fill:#DED5C5;fill-opacity:0;stroke:#DED5C5;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;}
+  .letter-ctrl{position:fixed;bottom:16px;display:flex;align-items:center;gap:6px;font-family:Helvetica,Arial,sans-serif;
+    font-size:12px;color:#6a6458;opacity:0;transition:opacity .6s ease;cursor:pointer;user-select:none;letter-spacing:.03em;
+    pointer-events:none;z-index:5;}
+  .letter-ctrl.show{opacity:.45;pointer-events:auto;}
+  .letter-ctrl:hover{opacity:.9;}
+  #letter-skip{right:18px;}
+  #letter-sound{right:150px;}
+  #letter-music{right:270px;}
+  .letter-ctrl svg.icon{width:14px;height:14px;fill:none;stroke:#6a6458;stroke-width:1.6;}
+  #music-volume{width:70px;height:12px;accent-color:#6a6458;cursor:pointer;vertical-align:middle;}
+</style>
+</head>
+<body>
+
+<div id="s-start" class="screen active">
+  <div class="eyebrow">Originali daina &amp; animuotas trumpametražis</div>
+  <h1 class="title">Confession</h1>
+  <div class="btnrow"><button class="cta" onclick="goConfirm1()">Pradėti</button></div>
+</div>
+
+<div id="s-confirm1" class="screen">
+  <p class="q">Ar tu tikrai esi įsitikinusi, kad nori tęsti?</p>
+  <div class="btnrow">
+    <button class="cta" onclick="goGame()">Taip</button>
+    <button class="cta no" id="no1" onclick="dodge('no1')">Ne</button>
+  </div>
+  <div class="hint" id="hint1">tikrai?</div>
+</div>
+
+<div id="s-game" class="screen">
+  <div class="eyebrow">Patvirtink, kad esi žmogus</div>
+  <p class="q" style="margin-bottom:1.1rem;">Atversk ir suporuok visas 10 vienodų figūrų</p>
+  <div class="game-grid" id="grid"></div>
+  <div class="progress" id="progress">rasta porų: 0 / 10</div>
+</div>
+
+<div id="s-confirm2" class="screen">
+  <p class="q">Ar esi visiškai pasiruošusi tam?</p>
+  <div class="btnrow">
+    <button class="cta" onclick="goVideo()">Taip</button>
+    <button class="cta no" id="no2" onclick="dodge('no2')">Ne</button>
+  </div>
+</div>
+
+<div id="s-video" class="screen">
+  <div class="vid-wrap">
+    <video id="vid" preload="metadata" poster="poster.jpg" playsinline controls>
+      <source src="confession_web.mp4" type="video/mp4">
+    </video>
+  </div>
+</div>
+
+<div id="s-end" class="screen" style="background:#000;">
+  <div id="end-text">what if....?</div>
+  <div id="letter-stage">
+    <div id="letter-svg-wrap"><svg id="letter-svg" viewBox="0 0 940 200" xmlns="http://www.w3.org/2000/svg"></svg></div>
+  </div>
+</div>
+<audio id="epilogue-music" src="epilogue_theme.mp3" loop preload="auto"></audio>
+<div class="letter-ctrl" id="letter-music">
+  <svg class="icon" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+  <input type="range" id="music-volume" min="0" max="100" value="42" />
+</div>
+<div class="letter-ctrl" id="letter-sound">
+  <svg class="icon" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3z"/><path id="letter-muteline" d="M16 8l5 8M21 8l-5 8" stroke-width="1.8"/></svg>
+  <span id="letter-sound-label">garsas</span>
+</div>
+<div class="letter-ctrl" id="letter-skip">praleisti ›</div>
+
+<script src="opentype.min.js"></script>
+<script>
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+/* ---- dodging "Ne" button ---- */
+function dodge(id){
+  const btn = document.getElementById(id);
+  const row = btn.parentElement;
+  const rowRect = row.getBoundingClientRect();
+  const btnRect = btn.getBoundingClientRect();
+  const maxX = Math.max(0, rowRect.width - btnRect.width);
+  const x = Math.random() * maxX;
+  btn.style.position = 'absolute';
+  btn.style.left = x + 'px';
+  btn.style.top = (Math.random()*8 - 4) + 'px';
+  const hint = row.parentElement.querySelector('.hint');
+  if (hint) hint.classList.add('show');
+}
+document.querySelectorAll('.no').forEach(btn=>{
+  const move = ()=>{
+    const row = btn.parentElement;
+    const rowRect = row.getBoundingClientRect();
+    const btnRect = btn.getBoundingClientRect();
+    const maxX = Math.max(0, rowRect.width - btnRect.width);
+    btn.style.position = 'absolute';
+    btn.style.left = (Math.random()*maxX) + 'px';
+    btn.style.top = (Math.random()*8 - 4) + 'px';
+  };
+  btn.addEventListener('mouseenter', move);
+  btn.addEventListener('touchstart', (e)=>{ e.preventDefault(); move(); }, {passive:false});
+});
+
+/* ---- suspenseful drone (Web Audio, synthesized, no external audio) ---- */
+let drone = null;
+function startDrone(){
+  try{
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    const actx = new Ctx();
+    const o1 = actx.createOscillator(); o1.type='sine'; o1.frequency.value=55;
+    const o2 = actx.createOscillator(); o2.type='sine'; o2.frequency.value=58.5;
+    const gain = actx.createGain(); gain.gain.value=0.0001;
+    const lfo = actx.createOscillator(); lfo.frequency.value=0.18;
+    const lfoGain = actx.createGain(); lfoGain.gain.value=0.025;
+    lfo.connect(lfoGain); lfoGain.connect(gain.gain);
+    o1.connect(gain); o2.connect(gain); gain.connect(actx.destination);
+    gain.gain.exponentialRampToValueAtTime(0.05, actx.currentTime + 2.2);
+    o1.start(); o2.start(); lfo.start();
+    drone = {actx, o1, o2, lfo, gain};
+  }catch(e){ /* audio unsupported: continue silently */ }
+}
+function stopDrone(){
+  if(!drone) return;
+  const {actx,o1,o2,lfo,gain} = drone;
+  try{
+    gain.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + 1);
+    setTimeout(()=>{ try{o1.stop();o2.stop();lfo.stop();actx.close();}catch(e){} }, 1100);
+  }catch(e){}
+  drone = null;
+}
+
+function goConfirm1(){
+  showScreen('s-confirm1');
+  startDrone();
+}
+
+/* ---- mini game: memory / concentration, 10 pairs, cards flip and stay open or close ---- */
+const SHAPES = ['circle','square','diamond','triangle','star'];
+const COLORS = ['#e0a63a','#d16b54','#6b8f9b','#8a6fae','#5f8f6b','#b5a26a'];
+function rotationsFor(shape){ return (shape==='triangle'||shape==='star') ? [0,90,180,270] : [0]; }
+function shuffle(arr){ for(let i=arr.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; } return arr; }
+function keyOf(c){ return c.shape+'|'+c.color+'|'+c.rot; }
+
+const PAIRS = 10;
+let gameCards = [], flipped = [], matchedCount = 0, boardLocked = false;
+
+function buildGame(){
+  const pool = [];
+  for(const shape of SHAPES) for(const color of COLORS) for(const rot of rotationsFor(shape)) pool.push({shape,color,rot});
+  shuffle(pool);
+  const identities = pool.slice(0, PAIRS);
+  gameCards = shuffle(identities.flatMap(c => [{...c}, {...c}]));
+  flipped = []; matchedCount = 0; boardLocked = false;
+
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+  gameCards.forEach((c, i) => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.dataset.i = i;
+    const inner = document.createElement('div');
+    inner.className = 'card-inner';
+    const back = document.createElement('div');
+    back.className = 'card-face card-back';
+    const front = document.createElement('div');
+    front.className = 'card-face card-front';
+    const shape = document.createElement('div');
+    shape.className = 'shape ' + c.shape;
+    shape.style.background = c.color;
+    shape.style.transform = 'rotate(' + c.rot + 'deg)';
+    front.appendChild(shape);
+    inner.appendChild(back);
+    inner.appendChild(front);
+    card.appendChild(inner);
+    card.addEventListener('click', () => flip(i));
+    grid.appendChild(card);
+  });
+  updateProgress();
+}
+function updateProgress(){
+  document.getElementById('progress').textContent = 'rasta porų: ' + matchedCount + ' / ' + PAIRS;
+}
+function flip(i){
+  if (boardLocked) return;
+  const cards = document.querySelectorAll('#grid .card');
+  const card = cards[i];
+  if (card.classList.contains('flipped') || card.classList.contains('matched')) return;
+
+  card.classList.add('flipped');
+  flipped.push(i);
+
+  if (flipped.length < 2) return;
+
+  const [a, b] = flipped;
+  if (keyOf(gameCards[a]) === keyOf(gameCards[b])){
+    cards[a].classList.add('matched');
+    cards[b].classList.add('matched');
+    flipped = [];
+    matchedCount++;
+    updateProgress();
+    if (matchedCount === PAIRS){
+      boardLocked = true;
+      setTimeout(() => showScreen('s-confirm2'), 900);
+    }
+  } else {
+    boardLocked = true;
+    cards[a].classList.add('shake');
+    cards[b].classList.add('shake');
+    setTimeout(() => {
+      cards[a].classList.remove('flipped', 'shake');
+      cards[b].classList.remove('flipped', 'shake');
+      flipped = [];
+      boardLocked = false;
+    }, 850);
+  }
+}
+function goGame(){
+  stopDrone();
+  showScreen('s-game');
+  buildGame();
+}
+
+function goVideo(){
+  showScreen('s-video');
+  const v = document.getElementById('vid');
+  const p = v.play();
+  if (p && p.catch) p.catch(()=>{ /* needs a tap on the video itself */ });
+  v.addEventListener('ended', onVideoEnded, {once:true});
+  unlockEpilogueMusic(); // "prime" the audio element now, inside a real click, so it can autoplay later from a timer
+}
+
+function unlockEpilogueMusic(){
+  const music = document.getElementById('epilogue-music');
+  if (!music) return;
+  const restoreVolume = music.volume;
+  music.volume = 0;
+  const p = music.play();
+  if (p && p.then){
+    p.then(() => { music.pause(); music.currentTime = 0; music.volume = restoreVolume; }).catch(() => {});
+  }
+}
+function onVideoEnded(){
+  showScreen('s-end');
+  setTimeout(()=>{
+    document.getElementById('end-text').classList.add('show');
+    startEpilogueMusic();
+  }, 1600);
+  // let "what if....?" linger, then dissolve into the handwritten letter
+  setTimeout(beginLetterTransition, 1600 + 3800);
+}
+
+/* ---- epilogue background music: starts with "what if....?", loops forever, user-adjustable volume ---- */
+let epilogueMusicUserTouched = false;
+function startEpilogueMusic(){
+  const music = document.getElementById('epilogue-music');
+  const slider = document.getElementById('music-volume');
+  const target = (parseInt(slider.value, 10) || 0) / 100;
+  music.volume = 0;
+  const p = music.play();
+  if (p && p.catch) p.catch(()=>{
+    // some browsers still block this: resume on the very next tap anywhere on the page
+    const retry = () => { music.play().catch(()=>{}); document.removeEventListener('click', retry); };
+    document.addEventListener('click', retry, { once: true });
+  });
+  document.getElementById('letter-music').classList.add('show');
+  const start = performance.now(), fadeMs = 3000;
+  function fade(t){
+    if (epilogueMusicUserTouched) return; // the person already took control of the volume
+    const k = Math.max(0, Math.min(1, (t - start) / fadeMs));
+    music.volume = target * k;
+    if (k < 1) requestAnimationFrame(fade);
+  }
+  requestAnimationFrame(fade);
+  slider.addEventListener('input', () => {
+    epilogueMusicUserTouched = true;
+    music.volume = (parseInt(slider.value, 10) || 0) / 100;
+  });
+}
+
+/* ---- handwritten letter epilogue ---- */
+let letterSkip = false;
+let letterAudioCtx = null, letterSoundOn = false;
+
+function beginLetterTransition(){
+  const endText = document.getElementById('end-text');
+  endText.style.transition = 'opacity 2.2s ease';
+  endText.classList.remove('show');
+  setTimeout(startLetter, 2300);
+}
+
+function ensureLetterAudio(){
+  if (!letterAudioCtx) letterAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (letterAudioCtx.state === 'suspended') letterAudioCtx.resume();
+}
+function letterScratch(){
+  if (!letterSoundOn || !letterAudioCtx) return;
+  const dur = 0.02 + Math.random() * 0.025;
+  const n = Math.floor(letterAudioCtx.sampleRate * dur);
+  const buf = letterAudioCtx.createBuffer(1, n, letterAudioCtx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const src = letterAudioCtx.createBufferSource();
+  src.buffer = buf;
+  const bp = letterAudioCtx.createBiquadFilter();
+  bp.type = 'bandpass'; bp.frequency.value = 2200 + Math.random() * 2000; bp.Q.value = 0.9;
+  const g = letterAudioCtx.createGain(); g.gain.value = 0.025 + Math.random() * 0.025;
+  src.connect(bp).connect(g).connect(letterAudioCtx.destination);
+  src.start();
+}
+
+async function startLetter(){
+  const endScreen = document.getElementById('s-end');
+  endScreen.classList.add('letter-mode');
+  document.getElementById('letter-stage').style.display = 'flex';
+  document.getElementById('letter-sound').classList.add('show');
+  document.getElementById('letter-skip').classList.add('show');
+
+  const FONT_SIZE = 96, MAX_WIDTH = 900, TOP_PAD = FONT_SIZE * 0.55, LINE_HEIGHT = FONT_SIZE * 1.3;
+  const PARA_GAP = LINE_HEIGHT * 0.65, SIG_SCALE = 1.32, SIG_LINE_HEIGHT = LINE_HEIGHT * SIG_SCALE;
+  const PARAGRAPHS = [
+    "Kartais žmonės mūsų gyvenime atsiranda visiškai netikėtai. Ir patys to nežinodami įkvepia sukurti kažką gražaus.",
+    "Ši daina – mano būdas išreikšti tai, kam dar neradau tinkamų žodžių.",
+    "Nežinau, kur nuves mūsų pažintis, ir nenoriu skubėti to išsiaiškinti. Man tiesiog gera pažinti tave ir atrasti vis naujas tavo puses.",
+    "Džiaugiuosi, kad mūsų keliai susikirto.",
+    "O visa kita palikime laikui..."
+  ];
+  const SIGNATURE = "– Linas";
+  const rand = (a, b) => a + Math.random() * (b - a);
+
+  const resp = await fetch('fonts/greatvibes.ttf');
+  const buf = await resp.arrayBuffer();
+  const font = opentype.parse(buf);
+
+  function wrap(text, size){
+    const words = text.split(' ');
+    const sw = font.getAdvanceWidth(' ', size);
+    let lines = [[]], x = 0;
+    for (const w of words){
+      const ww = font.getAdvanceWidth(w, size);
+      if (x > 0 && x + ww > MAX_WIDTH){ lines.push([]); x = 0; }
+      lines[lines.length - 1].push({ word: w, x });
+      x += ww + sw;
+    }
+    return lines;
+  }
+
+  const queue = [];
+  let y = TOP_PAD;
+  let lineIndex = 0;
+  const svg = document.getElementById('letter-svg');
+  PARAGRAPHS.forEach((text, pi) => {
+    const isLast = pi === PARAGRAPHS.length - 1;
+    const speedMul = isLast ? 1.55 : 1.0;
+    const wp = isLast ? [260, 480] : [160, 320];
+    const lines = wrap(text, FONT_SIZE);
+    lines.forEach(line => {
+      y += LINE_HEIGHT;
+      lineIndex++;
+      line.forEach((item, wi) => {
+        font.getPaths(item.word, item.x + 20, y, FONT_SIZE).forEach(p => {
+          const d = p.toPathData(2);
+          if (d && d.length > 2) queue.push({ d, speedMul, lineIndex });
+        });
+        if (wi < line.length - 1) queue.push({ pause: rand(...wp) });
+      });
+    });
+    if (!isLast){ y += PARA_GAP; queue.push({ pause: rand(1000, 1500) }); }
+  });
+  queue.push({ pause: rand(2000, 3000) });
+  y += PARA_GAP * 1.3;
+  lineIndex++;
+  const sigW = font.getAdvanceWidth(SIGNATURE, FONT_SIZE * SIG_SCALE);
+  const sigX = MAX_WIDTH - sigW + 20 - 10;
+  y += SIG_LINE_HEIGHT * 0.78;
+  font.getPaths(SIGNATURE, Math.max(20, sigX), y, FONT_SIZE * SIG_SCALE).forEach(p => {
+    const d = p.toPathData(2);
+    if (d && d.length > 2) queue.push({ d, speedMul: 1.0, lineIndex });
+  });
+  const totalH = y + LINE_HEIGHT * 0.6;
+  svg.setAttribute('viewBox', `0 0 ${MAX_WIDTH + 40} ${totalH}`);
+
+  // the layout above is final before any glyph is drawn, so the svg's on-screen position
+  // and scale are stable for the whole animation — compute the scroll mapping once, not per glyph
+  const svgRectInit = svg.getBoundingClientRect();
+  const svgTopInPage = svgRectInit.top + endScreen.scrollTop;
+  const scaleToPx = svgRectInit.height / totalH;
+  let lastScrolledLine = -1;
+
+  for (const item of queue){
+    if (item.pause !== undefined){
+      if (!letterSkip) await new Promise(r => setTimeout(r, item.pause));
+      continue;
+    }
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', item.d);
+    path.setAttribute('class', 'letter-glyph');
+    svg.appendChild(path);
+    const len = path.getTotalLength();
+    if (len === 0) continue;
+    if (letterSkip){
+      path.style.strokeDasharray = len; path.style.strokeDashoffset = 0; path.style.fillOpacity = 1;
+      continue;
+    }
+    path.style.strokeDasharray = len; path.style.strokeDashoffset = len;
+    const rate = rand(0.55, 0.85) * (item.speedMul || 1);
+    const duration = Math.max(90, Math.min(900, len * rate));
+    letterScratch();
+    const anim = path.animate(
+      [{ strokeDashoffset: len }, { strokeDashoffset: 0 }],
+      { duration, easing: 'ease-in-out', fill: 'forwards' }
+    );
+    if (!letterSkip && item.lineIndex !== lastScrolledLine){
+      lastScrolledLine = item.lineIndex;
+      const pathY = path.getBBox().y;
+      const targetPx = svgTopInPage + pathY * scaleToPx;
+      const desired = targetPx - Math.max(window.innerHeight * 0.64, 220);
+      endScreen.scrollTo({ top: Math.max(0, desired), behavior: 'smooth' });
+    }
+    await anim.finished;
+    if (!letterSkip){
+      path.animate([{ fillOpacity: 0 }, { fillOpacity: 1 }], { duration: 140, easing: 'ease-out', fill: 'forwards' });
+      await new Promise(r => setTimeout(r, 16));
+    } else {
+      path.style.fillOpacity = 1;
+    }
+  }
+  document.getElementById('letter-sound').classList.remove('show');
+  document.getElementById('letter-skip').classList.remove('show');
+  // letter stays visible indefinitely: no fade, no redirect, no restart
+}
+
+document.getElementById('letter-sound').addEventListener('click', () => {
+  ensureLetterAudio();
+  letterSoundOn = !letterSoundOn;
+  document.getElementById('letter-sound-label').textContent = letterSoundOn ? 'garsas įjungtas' : 'garsas';
+  document.getElementById('letter-muteline').style.display = letterSoundOn ? 'none' : '';
+});
+document.getElementById('letter-skip').addEventListener('click', () => { letterSkip = true; });
+</script>
+</body>
+</html>
